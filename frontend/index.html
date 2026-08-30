@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pathfinder — AI Learning Path Recommender</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #F2F5F1;
+    --panel: #FFFFFF;
+    --ink: #1B2430;
+    --ink-soft: #5B6673;
+    --line: #DCE3DD;
+    --amber: #E8A33D;
+    --amber-soft: #FBEBD2;
+    --teal: #3E7C6B;
+    --teal-soft: #E1EFEA;
+    --locked: #C7CDC6;
+    --radius: 14px;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter', sans-serif; font-size:15px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{ max-width:1180px; margin:0 auto; padding:32px 24px 80px; }
+
+  header.top{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:28px; flex-wrap:wrap; gap:8px;}
+  header.top h1{
+    font-family:'Fraunces', serif; font-weight:600; font-size:30px; margin:0;
+    letter-spacing:-0.01em;
+  }
+  header.top h1 span{ color:var(--teal); font-style:italic; }
+  header.top .sub{ color:var(--ink-soft); font-size:13.5px; }
+
+  .layout{ display:grid; grid-template-columns:360px 1fr; gap:22px; align-items:start; }
+  @media (max-width: 900px){ .layout{ grid-template-columns:1fr; } }
+
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:20px;
+  }
+  .card h2{
+    font-family:'Fraunces', serif; font-weight:600; font-size:17px; margin:0 0 4px;
+  }
+  .card .hint{ color:var(--ink-soft); font-size:12.5px; margin-bottom:14px; }
+
+  textarea{
+    width:100%; min-height:92px; resize:vertical; padding:12px 13px;
+    border:1px solid var(--line); border-radius:10px; font-family:'Inter';
+    font-size:14px; color:var(--ink); background:#FBFCFA;
+  }
+  textarea:focus{ outline:2px solid var(--teal); outline-offset:1px; }
+
+  button.primary{
+    margin-top:10px; width:100%; padding:11px 14px; border:none; border-radius:10px;
+    background:var(--ink); color:#fff; font-family:'Inter'; font-weight:600; font-size:14px;
+    cursor:pointer; transition:transform .12s ease, background .15s ease;
+  }
+  button.primary:hover{ background:#000; }
+  button.primary:active{ transform:scale(0.98); }
+  button.primary:focus-visible{ outline:3px solid var(--amber); outline-offset:2px; }
+
+  .chat-log{ margin-top:14px; display:flex; flex-direction:column; gap:10px; max-height:220px; overflow-y:auto; }
+  .bubble{ font-size:13.5px; padding:10px 12px; border-radius:10px; line-height:1.45; }
+  .bubble.assistant{ background:var(--teal-soft); color:#204238; }
+  .bubble.user{ background:#F1F1EE; color:var(--ink); }
+
+  .profile-tags{ display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .tag{
+    font-family:'JetBrains Mono', monospace; font-size:11px; padding:4px 8px;
+    border-radius:100px; background:var(--amber-soft); color:#8a5b0f; border:1px solid #F0D6A6;
+  }
+  .tag.level{ background:#E7ECF7; color:#2E4373; border-color:#CBD6EE; }
+
+  .stats-row{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:16px; }
+  .stat{ background:#FAFBF9; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .stat .num{ font-family:'Fraunces', serif; font-size:22px; font-weight:600; }
+  .stat .label{ font-size:11px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; }
+
+  /* --- roadmap trail: the signature element --- */
+  .trail-wrap{ position:relative; padding-left:6px; }
+  .trail-header{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:18px;}
+  .trail-header .hint{ margin:0; }
+
+  .trail{ position:relative; padding-left:34px; }
+  .trail::before{
+    content:""; position:absolute; left:11px; top:8px; bottom:8px; width:2px;
+    background:linear-gradient(to bottom, var(--teal), var(--line) 60%);
+  }
+  .milestone-group{ margin-bottom:6px; }
+  .milestone-label{
+    font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--ink-soft);
+    margin:18px 0 8px -34px; padding-left:0; display:flex; align-items:center; gap:8px;
+  }
+  .milestone-label .dot-track{ width:24px; height:1px; background:var(--line); }
+
+  .stop{ position:relative; margin-bottom:14px; padding:14px 16px; background:var(--panel);
+    border:1px solid var(--line); border-radius:12px; }
+  .stop::before{
+    content:""; position:absolute; left:-28px; top:18px; width:12px; height:12px; border-radius:50%;
+    background:var(--locked); border:2px solid var(--bg);
+  }
+  .stop.target::before{ background:var(--amber); box-shadow:0 0 0 3px var(--amber-soft); }
+  .stop.done::before{ background:var(--teal); }
+  .stop.done{ opacity:0.6; }
+
+  .stop-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .stop-title{ font-family:'Fraunces', serif; font-weight:600; font-size:15.5px; }
+  .stop-meta{ font-size:11px; color:var(--ink-soft); margin-top:2px; }
+  .badge{
+    font-size:10.5px; padding:2px 8px; border-radius:100px; font-weight:600;
+    text-transform:uppercase; letter-spacing:.03em; white-space:nowrap;
+  }
+  .badge.beginner{ background:var(--teal-soft); color:var(--teal); }
+  .badge.intermediate{ background:#FDEEDB; color:#B4700B; }
+  .badge.advanced{ background:#FBE3E1; color:#B23B31; }
+
+  .stop-explain{ font-size:12.5px; color:var(--ink-soft); margin-top:8px; line-height:1.5; }
+  .stop-actions{ display:flex; gap:8px; margin-top:10px; }
+  .stop-actions button{
+    font-family:'Inter'; font-size:12px; font-weight:600; padding:6px 11px; border-radius:8px;
+    border:1px solid var(--line); background:#fff; cursor:pointer; color:var(--ink);
+  }
+  .stop-actions button:hover{ border-color:var(--teal); color:var(--teal); }
+  .stop-actions button.done-btn{ background:var(--ink); color:#fff; border-color:var(--ink); }
+
+  .empty-state{ text-align:center; padding:60px 20px; color:var(--ink-soft); }
+  .empty-state .big{ font-family:'Fraunces', serif; font-size:20px; color:var(--ink); margin-bottom:6px;}
+
+  .skills-row{ display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>Path<span>finder</span></h1>
+      <div class="sub">AI-powered personalized learning path recommender</div>
+    </div>
+    <div class="sub" id="learnerTag">learner: badal-demo</div>
+  </header>
+
+  <div class="layout">
+    <!-- LEFT: conversational profiling -->
+    <div class="left-col">
+      <div class="card">
+        <h2>Tell me your goal</h2>
+        <div class="hint">Describe your experience and what you want to become — in your own words.</div>
+        <textarea id="goalInput" placeholder="e.g. I'm a beginner in Python and I want to become a computer vision engineer working with object detection">I'm a beginner in Python and I want to become a computer vision engineer working with object detection</textarea>
+        <button class="primary" id="sendBtn">Build my learning path</button>
+
+        <div class="chat-log" id="chatLog"></div>
+
+        <div class="profile-tags" id="profileTags"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <h2>Dashboard</h2>
+        <div class="hint">Progress snapshot, updates as you complete milestones.</div>
+        <div class="stats-row">
+          <div class="stat"><div class="num" id="statCompleted">0</div><div class="label">Completed</div></div>
+          <div class="stat"><div class="num" id="statHours">0</div><div class="label">Hours logged</div></div>
+          <div class="stat"><div class="num" id="statPct">0%</div><div class="label">Catalog</div></div>
+        </div>
+        <div class="hint" style="margin-top:14px; margin-bottom:6px;">Skills acquired</div>
+        <div class="skills-row" id="skillsRow"><span class="hint">Nothing completed yet.</span></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: the roadmap trail -->
+    <div class="card trail-wrap" id="roadmapCard">
+      <div class="trail-header">
+        <h2>Your roadmap</h2>
+        <div class="hint" id="roadmapHint">Waiting for your goal...</div>
+      </div>
+      <div id="roadmapContent">
+        <div class="empty-state">
+          <div class="big">No path yet</div>
+          <div>Describe your goal on the left to generate a step-by-step roadmap.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = "http://localhost:8000";
+const LEARNER_ID = "badal-demo";
+let lastPath = [];
+
+function bubble(text, cls){
+  const log = document.getElementById('chatLog');
+  const div = document.createElement('div');
+  div.className = 'bubble ' + cls;
+  div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+function renderTags(level, interests){
+  const wrap = document.getElementById('profileTags');
+  wrap.innerHTML = '';
+  const levelTag = document.createElement('span');
+  levelTag.className = 'tag level';
+  levelTag.textContent = 'level: ' + level;
+  wrap.appendChild(levelTag);
+  interests.forEach(i => {
+    const t = document.createElement('span');
+    t.className = 'tag';
+    t.textContent = i;
+    wrap.appendChild(t);
+  });
+}
+
+function renderRoadmap(path){
+  lastPath = path;
+  const content = document.getElementById('roadmapContent');
+  const hint = document.getElementById('roadmapHint');
+  if(!path.length){
+    content.innerHTML = '<div class="empty-state"><div class="big">No path yet</div><div>Describe your goal on the left to generate a step-by-step roadmap.</div></div>';
+    hint.textContent = 'Waiting for your goal...';
+    return;
+  }
+  const totalMilestones = Math.max(...path.map(p => p.milestone));
+  hint.textContent = path.length + ' steps across ' + totalMilestones + ' milestones';
+
+  let html = '<div class="trail">';
+  let currentMilestone = null;
+  path.forEach(rc => {
+    if(rc.milestone !== currentMilestone){
+      currentMilestone = rc.milestone;
+      html += `<div class="milestone-label"><span class="dot-track"></span> MILESTONE ${currentMilestone}</div>`;
+    }
+    const isTarget = rc.similarity_score > 0.3;
+    const stopClass = isTarget ? 'stop target' : 'stop';
+    html += `
+      <div class="${stopClass}" data-course="${rc.course.id}">
+        <div class="stop-top">
+          <div>
+            <div class="stop-title">${rc.course.title}</div>
+            <div class="stop-meta">${rc.course.type} · ${rc.course.duration_hours}h · ${rc.course.domain}</div>
+          </div>
+          <span class="badge ${rc.course.difficulty}">${rc.course.difficulty}</span>
+        </div>
+        <div class="stop-explain">${rc.explanation}</div>
+        <div class="stop-actions">
+          <button class="done-btn" onclick="sendFeedback('${rc.course.id}','completed')">Mark complete</button>
+          <button onclick="sendFeedback('${rc.course.id}','like')">Like</button>
+          <button onclick="sendFeedback('${rc.course.id}','dislike')">Not interested</button>
+        </div>
+      </div>`;
+  });
+  html += '</div>';
+  content.innerHTML = html;
+}
+
+async function sendGoal(){
+  const text = document.getElementById('goalInput').value.trim();
+  if(!text) return;
+  bubble(text, 'user');
+  try{
+    const res = await fetch(API_BASE + '/api/chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ learner_id: LEARNER_ID, message: text })
+    });
+    if(!res.ok) throw new Error('Request failed: ' + res.status);
+    const data = await res.json();
+    bubble(data.reply, 'assistant');
+    renderTags(data.detected_level, data.detected_interests);
+    renderRoadmap(data.learning_path);
+  }catch(err){
+    bubble('Could not reach the backend. Is the FastAPI server running on :8000? (' + err.message + ')', 'assistant');
+  }
+}
+
+async function sendFeedback(courseId, action){
+  try{
+    await fetch(API_BASE + '/api/feedback', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ learner_id: LEARNER_ID, course_id: courseId, action })
+    });
+    await refreshDashboard();
+    // Re-run chat with the same last message to refresh the path (excludes completed course, etc.)
+    const text = document.getElementById('goalInput').value.trim();
+    if(text){
+      const res = await fetch(API_BASE + '/api/chat', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ learner_id: LEARNER_ID, message: text })
+      });
+      const data = await res.json();
+      renderRoadmap(data.learning_path);
+    }
+  }catch(err){ console.error(err); }
+}
+
+async function refreshDashboard(){
+  try{
+    const res = await fetch(API_BASE + '/api/dashboard/' + LEARNER_ID);
+    if(!res.ok) return;
+    const d = await res.json();
+    document.getElementById('statCompleted').textContent = d.total_courses_completed;
+    document.getElementById('statHours').textContent = d.total_hours_completed;
+    document.getElementById('statPct').textContent = d.completion_percentage + '%';
+    const skillsRow = document.getElementById('skillsRow');
+    if(d.skills_acquired.length){
+      skillsRow.innerHTML = d.skills_acquired.map(s => `<span class="tag">${s}</span>`).join('');
+    } else {
+      skillsRow.innerHTML = '<span class="hint">Nothing completed yet.</span>';
+    }
+  }catch(err){ /* learner may not exist yet */ }
+}
+
+document.getElementById('sendBtn').addEventListener('click', sendGoal);
+document.getElementById('goalInput').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter' && e.ctrlKey) sendGoal();
+});
+</script>
+</body>
+</html>
