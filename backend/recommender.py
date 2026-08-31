@@ -94,7 +94,7 @@ class RecommendationEngine:
                 continue
             if cid in profile.disliked_courses:
                 continue
-            if sims[idx] <= 0:
+            if sims[idx] < 0.08:
                 continue
             scored.append((cid, float(sims[idx])))
 

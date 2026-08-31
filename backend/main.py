@@ -72,9 +72,7 @@ def chat(req: ChatRequest):
 
     level, interests, goal_text = parse_message(req.message, VOCABULARY)
     profile.experience_level = level
-    for i in interests:
-        if i not in profile.interests:
-            profile.interests.append(i)
+    profile.interests = interests
     profile.goal_text = goal_text  # latest message drives the TF-IDF query
 
     recommended = engine.recommend(profile, top_n=6)
